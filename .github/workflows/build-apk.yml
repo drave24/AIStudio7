@@ -1,0 +1,53 @@
+
+name: Build AI Studio 7 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract project ZIP
+        run: |
+          mkdir -p source
+          unzip -q AI_Studio_7_Android_Starter.zip -d source
+          APP_GRADLE=$(find "$GITHUB_WORKSPACE/source" -type f -path '*/app/build.gradle.kts' -print -quit)
+          if [ -z "$APP_GRADLE" ]; then
+            echo "Could not find app/build.gradle.kts"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Studio-7-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
