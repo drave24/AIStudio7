@@ -155,7 +155,7 @@ private fun ProjectRow(project: StudioProject, onClick: () -> Unit) {
     PanelCard {
         Column(Modifier.fillMaxWidth().clickable { onClick() }) {
             Text(project.category.uppercase(), color = Purple, style = MaterialTheme.typography.labelSmall)
-            Text("AI STUDIO 7 — VERSION 1.1", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(project.title, color = Color.White, fontWeight = FontWeight.Bold)
             Text(if(project.script.isBlank()) "Project created · Tap to open" else if(project.approved) "Script approved" else "Script ready for review", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
