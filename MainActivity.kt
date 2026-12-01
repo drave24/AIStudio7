@@ -143,22 +143,51 @@ fun StudioApp() {
     }
 }
 
+
 @Composable
-private fun PanelCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+private fun PanelCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().then(modifier)
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
     }
+
 }
 
 @Composable
-private fun ProjectRow(project: StudioProject, onClick: () -> Unit) {
-    PanelCard {
-        Column(Modifier.fillMaxWidth().clickable { onClick() }) {
-            Text(project.category.uppercase(), color = Purple, style = MaterialTheme.typography.labelSmall)
-            Text(project.title, color = Color.White, fontWeight = FontWeight.Bold)
-            Text(if(project.script.isBlank()) "Project created · Tap to open" else if(project.approved) "Script approved" else "Script ready for review", color = Muted, style = MaterialTheme.typography.bodySmall)
-        }
+private fun ProjectRow(
+    project: StudioProject,
+    onClick: () -> Unit
+) {
+    PanelCard(modifier = Modifier.clickable { onClick() }) {
+        Text(
+            project.category.uppercase(),
+            color = Purple,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            project.title,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            if (project.script.isBlank()) "Project created · Tap to open"
+            else if (project.approved) "Script approved"
+            else "Script ready for review",
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
+
 }
 
 private fun makeOfflineScript(topic: String, category: String): String = """
