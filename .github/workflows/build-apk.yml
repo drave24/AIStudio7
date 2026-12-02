@@ -35,10 +35,10 @@ jobs:
         run: |
           mkdir -p source
           unzip -q AI_Studio_7_v1.2.zip -d source
+          find source -type f -name '*.zip' -exec sh -c 'unzip -q "$1" -d "${1%.zip}_extracted"' _ {} \;
           echo "===== PROJECT FILES ====="
-          find "$GITHUB_WORKSPACE/source" -maxdepth 8 -type f | sort | head -200
-          echo "===== SEARCHING FOR APP GRADLE FILE ====="
-          APP_GRADLE=$(find "$GITHUB_WORKSPACE/source" -type f \( -name 'build.gradle.kts' -o -name 'build.gradle' \) -path '*/app/build.gradle*' -print -quit)
+          find source -maxdepth 10 -type f | sort | head -300
+          APP_GRADLE=$(find source -type f \( -name 'build.gradle.kts' -o -name 'build.gradle' \) -path '*/app/build.gradle*' -print -quit)
           if [ -z "$APP_GRADLE" ]; then
             echo "ERROR: Android app Gradle file not found."
             exit 1
