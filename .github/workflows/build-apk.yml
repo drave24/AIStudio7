@@ -35,6 +35,23 @@ jobs:
         run: |
           mkdir -p source
           unzip -q AI_Studio_7_v1.2.zip -d source
+
+          echo "===== PROJECT FILES ====="
+          find "$GITHUB_WORKSPACE/source" -maxdepth 8 -type f | sort | head -200
+
+          echo "===== SEARCHING FOR APP GRADLE FILE ====="
+          APP_GRADLE=$(find "$GITHUB_WORKSPACE/source" -type f \( -name 'build.gradle.kts' -o -name 'build.gradle' \) -path '*/app/build.gradle*' -print -quit)
+
+          if [ -z "$APP_GRADLE" ]; then
+            echo "ERROR: Android app Gradle file not found."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+        run: |
+          mkdir -p source
+          unzip -q AI_Studio_7_v1.2.zip -d source
           APP_GRADLE=$(find "$GITHUB_WORKSPACE/source" -type f -name 'build.gradle.kts' -path '*/app/*' -print -quit)
           if [ -z "$APP_GRADLE" ]; then
             echo "Could not find app/build.gradle.kts"
