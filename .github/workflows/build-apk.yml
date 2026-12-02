@@ -58,5 +58,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Studio-7-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk
-          /debug/*.apk
+        path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
