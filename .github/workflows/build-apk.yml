@@ -35,27 +35,19 @@ jobs:
         run: |
           mkdir -p source
           unzip -q AI_Studio_7_v1.4.zip -d source
+
           find source -type f -name '*.zip' -exec sh -c 'unzip -q "$1" -d "${1%.zip}_extracted"' _ {} \;
-          echo "===== PROJECT FILES ====="
-          find source -maxdepth 10 -type f | sort | head -300
-          APP_GRADLE=$(find source -type f \( -name 'build.gradle.kts' -o -name 'build.gradle' \) -path '*/app/build.gradle*' -print -quit)
+
+          echo "===== FIND ANDROID PROJECT ====="
+
+          APP_GRADLE=$(find source -type f \( -name 'build.gradle.kts' -o -name 'build.gradle' \) -path '*/app/build.gradle*' -print | head -1)
+
           if [ -z "$APP_GRADLE" ]; then
             echo "ERROR: Android app Gradle file not found."
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+
+          echo "Android project found: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
-
-      - name: Save APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: AI-Studio-7-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
