@@ -35,8 +35,7 @@ jobs:
         run: |
           mkdir -p source
           unzip -q AI_Studio_7_v2.0.zip -d source
-          find source -type f -name '*.zip' -exec sh -c 'unzip -q "$1" -d "${1%.zip}_extracted"' _ {} \;
-
+          
           echo "===== FIND ANDROID PROJECT ====="
 
           APP_GRADLE=$(find source -type f \( -name 'build.gradle.kts' -o -name 'build.gradle' \) -path '*/app/build.gradle*' -print | head -1)
