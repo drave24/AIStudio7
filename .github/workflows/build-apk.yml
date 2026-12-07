@@ -34,7 +34,7 @@ jobs:
       - name: Extract project ZIP
         run: |
           mkdir -p source
-          unzip -q AI_Studio_7_v2.0.zip -d source
+          unzip -q AI_Studio_7_v2.1.zip -d source
           
           echo "===== FIND ANDROID PROJECT ====="
 
