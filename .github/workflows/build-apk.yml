@@ -25,6 +25,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses
+
       - name: Install Android SDK
         run: |
           sdkmanager "platforms;android-35"
@@ -34,6 +37,9 @@ jobs:
         run: |
           mkdir source
           unzip -q AI_Studio_7_v4.0.zip -d source
+
+      - name: Locate Gradle project
+        run: |
           find source -name gradlew -type f
 
       - name: Build APK
