@@ -8,51 +8,43 @@ on:
       - main
       - master
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
+      - name: Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Accept Android SDK licenses
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Android SDK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Extract V4.0 project
+      - name: Extract project
         run: |
           mkdir -p source
           unzip -q AI_Studio_7_v4.0.zip -d source
 
-      - name: Find Android project
+      - name: Find project
         run: |
-          SETTINGS=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Gradle settings file not found in ZIP"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
+          FILE=$(find source -name settings.gradle -o -name settings.gradle.kts | head -1)
+          test -n "$FILE"
+          DIR=$(dirname "$FILE")
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: |
@@ -63,5 +55,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Studio-7-V4.0-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/
-          app-debug.apk
+          path: source/**/app/build/outputs/apk/debug/app-debug.apk
