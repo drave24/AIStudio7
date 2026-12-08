@@ -8,6 +8,9 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,20 +30,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: false
-
-      - name: Accept Android licenses
+      - name: Accept Android SDK licenses
         run: |
-          set +o pipefail
-          yes | sdkmanager --licenses
-          set -o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract V4.0 project
         run: |
@@ -51,7 +47,7 @@ jobs:
         run: |
           SETTINGS=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Android Gradle project settings file not found"
+            echo "ERROR: Gradle settings file not found in ZIP"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$SETTINGS")
@@ -67,4 +63,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Studio-7-V4.0-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/
+          app-debug.apk
