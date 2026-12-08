@@ -8,6 +8,9 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,39 +19,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: false
-
-      - name: Accept Android licenses
+      - name: Accept Android SDK licenses
         run: |
-          set +o pipefail
-          yes | sdkmanager --licenses
-          set -o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-35"
-          sdkmanager "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract V4.0 project
         run: |
-          mkdir source
+          mkdir -p source
           unzip -q AI_Studio_7_v4.0.zip -d source
 
-      - name: Locate Gradle project
-        run: find source -name gradlew -type f
+      - name: Find Android project
+        run: |
+          GRADLE_FILE=$(find source -type f -name gradlew | head -1)
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: Gradle wrapper not found in ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLE_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
 
       - name: Build APK
         run: |
-          cd source
+          cd "$PROJECT_DIR"
           chmod +x gradlew
           ./gradlew assembleDebug
 
@@ -56,5 +59,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Studio-7-V4.0-APK
-          path: source/app/build/outputs/apk/debug/a
-          pp-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
