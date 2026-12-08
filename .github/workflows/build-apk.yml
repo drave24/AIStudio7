@@ -37,7 +37,7 @@ jobs:
       - name: Extract project
         run: |
           mkdir -p source
-          unzip -q AI_Studio_7_v4.0.zip -d source
+          unzip -q AI_Studio_7_v4.1.zip -d source
 
       - name: Find project
         run: |
