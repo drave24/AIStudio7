@@ -37,7 +37,7 @@ jobs:
       - name: Extract project
         run: |
           mkdir -p source
-          unzip -q AI_Studio_7_v4.5_Backend.zip -d source
+          unzip -q AI_Studio_7_v4.5_Backend_Fix.zip -d source
 
       - name: Find project
         run: |
@@ -55,4 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Studio-7-V4.5-APK
-          path: source/**/app/build/outputs/apk/debug/app-debug.apk
+          path: source/**/app/build/outputs/apk/debug/a
+          pp-debug.apk
