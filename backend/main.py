@@ -5,17 +5,20 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from openai import OpenAI
 import os
-import secrets
 import json
+import time
+import hmac
+import hashlib
+import base64
 
 # ==================================================
-# AI STUDIO 7 V5.1 BACKEND
+# AI STUDIO 7 V5.2 SECURE BACKEND
 # ==================================================
 
 app = FastAPI(
     title="AI Studio 7 Backend",
-    description="Central AI Brain and seven specialist production employees",
-    version="5.1.0"
+    description="Secure Central AI Brain and seven specialist employees",
+    version="5.2.0"
 )
 
 # ==================================================
@@ -23,8 +26,11 @@ app = FastAPI(
 # ==================================================
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-AI_STUDIO_ACCESS_TOKEN = os.getenv("AI_STUDIO_ACCESS_TOKEN")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+
+OWNER_USERNAME = os.getenv("AI_STUDIO_OWNER_USERNAME")
+OWNER_PASSWORD = os.getenv("AI_STUDIO_OWNER_PASSWORD")
+AUTH_SECRET = os.getenv("AI_STUDIO_AUTH_SECRET")
 
 ENABLE_REAL_AI = (
     os.getenv("ENABLE_REAL_AI", "false").lower() == "true"
@@ -36,6 +42,8 @@ api_key_header = APIKeyHeader(
     name="X-AI-Studio-Token",
     auto_error=False
 )
+
+TOKEN_LIFETIME_SECONDS = 900  # 15 minutes
 
 # ==================================================
 # EMPLOYEE ROLES
@@ -52,28 +60,115 @@ EMPLOYEE_ROLES = [
 ]
 
 # ==================================================
-# SECURITY
+# TOKEN HELPERS
 # ==================================================
+
+def encode_token_part(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def decode_token_part(data: str) -> bytes:
+    padding = "=" * (-len(data) % 4)
+    return base64.urlsafe_b64decode(data + padding)
+
+
+def create_session_token(username: str) -> str:
+    if not AUTH_SECRET or len(AUTH_SECRET) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="Secure authentication is not configured."
+        )
+
+    payload = {
+        "sub": username,
+        "exp": int(time.time()) + TOKEN_LIFETIME_SECONDS
+    }
+
+    payload_bytes = json.dumps(
+        payload,
+        separators=(",", ":")
+    ).encode()
+
+    encoded_payload = encode_token_part(payload_bytes)
+
+    signature = hmac.new(
+        AUTH_SECRET.encode(),
+        encoded_payload.encode(),
+        hashlib.sha256
+    ).digest()
+
+    return encoded_payload + "." + encode_token_part(signature)
+
+
+def verify_session_token(token: Optional[str]):
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Login required."
+        )
+
+    if not AUTH_SECRET or len(AUTH_SECRET) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="Secure authentication is not configured."
+        )
+
+    try:
+        parts = token.split(".")
+
+        if len(parts) != 2:
+            raise ValueError("Invalid token")
+
+        encoded_payload, encoded_signature = parts
+
+        expected_signature = hmac.new(
+            AUTH_SECRET.encode(),
+            encoded_payload.encode(),
+            hashlib.sha256
+        ).digest()
+
+        supplied_signature = decode_token_part(encoded_signature)
+
+        if not hmac.compare_digest(
+            expected_signature,
+            supplied_signature
+        ):
+            raise ValueError("Invalid signature")
+
+        payload = json.loads(
+            decode_token_part(encoded_payload)
+        )
+
+        if payload.get("exp", 0) <= int(time.time()):
+            raise HTTPException(
+                status_code=401,
+                detail="Session expired. Please log in again."
+            )
+
+        if payload.get("sub") != OWNER_USERNAME:
+            raise ValueError("Invalid account")
+
+        return True
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid access token."
+        )
+
 
 def verify_api_token(
     token: Optional[str] = Security(api_key_header)
 ):
-    if not AI_STUDIO_ACCESS_TOKEN:
-        raise HTTPException(
-            status_code=503,
-            detail="Backend access token is not configured."
-        )
+    return verify_session_token(token)
 
-    if not token or not secrets.compare_digest(
-        token, AI_STUDIO_ACCESS_TOKEN
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or missing access token."
-        )
 
-    return True
-
+# ==================================================
+# REAL AI CONTROL
+# ==================================================
 
 def get_openai_client():
     if not ENABLE_REAL_AI:
@@ -94,6 +189,11 @@ def get_openai_client():
 # ==================================================
 # REQUEST MODELS
 # ==================================================
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
+
 
 class ProjectRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
@@ -176,6 +276,7 @@ PRODUCTION_SCHEMA = {
     "additionalProperties": False
 }
 
+
 # ==================================================
 # HOME / HEALTH
 # ==================================================
@@ -184,7 +285,7 @@ PRODUCTION_SCHEMA = {
 def home():
     return {
         "app": "AI Studio 7",
-        "version": "5.1.0",
+        "version": "5.2.0",
         "status": "Backend is running"
     }
 
@@ -193,11 +294,62 @@ def home():
 def health():
     return {
         "status": "healthy",
-        "version": "5.1.0",
+        "version": "5.2.0",
         "openai_configured": client is not None,
-        "access_token_configured": bool(AI_STUDIO_ACCESS_TOKEN),
+        "authentication_configured": bool(
+            OWNER_USERNAME
+            and OWNER_PASSWORD
+            and AUTH_SECRET
+            and len(AUTH_SECRET) >= 32
+        ),
         "real_ai_enabled": ENABLE_REAL_AI,
-        "default_mode": "mock"
+        "default_mode": "mock",
+        "token_lifetime_seconds": TOKEN_LIFETIME_SECONDS
+    }
+
+
+# ==================================================
+# OWNER LOGIN
+# ==================================================
+
+@app.post("/login")
+def login(request: LoginRequest):
+
+    if not OWNER_USERNAME or not OWNER_PASSWORD:
+        raise HTTPException(
+            status_code=503,
+            detail="Owner login is not configured."
+        )
+
+    if not AUTH_SECRET or len(AUTH_SECRET) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="Secure authentication is not configured."
+        )
+
+    username_valid = hmac.compare_digest(
+        request.username,
+        OWNER_USERNAME
+    )
+
+    password_valid = hmac.compare_digest(
+        request.password,
+        OWNER_PASSWORD
+    )
+
+    if not username_valid or not password_valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password."
+        )
+
+    token = create_session_token(OWNER_USERNAME)
+
+    return {
+        "status": "authenticated",
+        "access_token": token,
+        "token_type": "X-AI-Studio-Token",
+        "expires_in": TOKEN_LIFETIME_SECONDS
     }
 
 
@@ -210,43 +362,31 @@ def create_mock_plan(request: CoordinationRequest):
 
     tasks = {
         "Research Director": (
-            "Prepare a research plan, identify the target audience, "
-            "trends, facts and sources requiring verification.",
+            "Prepare a research plan, identify the target audience, trends, facts and sources requiring verification.",
             "Research brief and fact-check checklist."
         ),
-
         "Script Master": (
-            "Prepare the hook, script structure, narration "
-            "and storyboard outline.",
+            "Prepare the hook, script structure, narration and storyboard outline.",
             "Draft script and storyboard plan."
         ),
-
         "Video Director": (
-            "Plan scenes, visual sequence, camera shots "
-            "and production workflow.",
+            "Plan scenes, visual sequence, camera shots and production workflow.",
             "Scene-by-scene production plan."
         ),
-
         "Audio Director": (
-            "Plan narration, music direction, sound effects "
-            "and audio requirements.",
+            "Plan narration, music direction, sound effects and audio requirements.",
             "Audio and narration plan."
         ),
-
         "Creative Designer": (
             "Plan thumbnail concepts, graphics and visual identity.",
             "Thumbnail and graphics brief."
         ),
-
         "Quality Manager": (
-            "Prepare checks for facts, spelling, clarity, "
-            "consistency and production quality.",
+            "Prepare checks for facts, spelling, clarity, consistency and production quality.",
             "Quality assurance checklist."
         ),
-
         "Publishing Director": (
-            "Prepare a proposed title, description, tags "
-            "and publishing checklist.",
+            "Prepare a proposed title, description, tags and publishing checklist.",
             "Draft publishing package."
         )
     }
@@ -268,26 +408,21 @@ def create_mock_plan(request: CoordinationRequest):
         "status": "production_plan_created",
         "project_title": request.project_title,
         "content_type": request.content_type,
-
         "project_summary": (
             f"Free mock production plan for {request.project_title}. "
             "Seven employee assignments have been prepared. "
             "No actual research or production has been completed."
         ),
-
         "assignments": assignments,
-
         "quality_review": (
             "Verify facts and sources, review spelling and clarity, "
             "check copyright permissions and approve all deliverables "
             "before production or publishing."
         ),
-
         "publishing_package": (
             "Draft title, description and tags must be prepared "
             "and reviewed before publication."
         ),
-
         "approval_required": True,
         "published": False,
         "mode": "mock",
@@ -343,14 +478,13 @@ def coordinate_project(
     authenticated: bool = Depends(verify_api_token)
 ):
 
-    # Always validate the seven employee roles.
     validate_employees(request.employees)
 
-    # FREE MODE: No OpenAI call.
+    # FREE MOCK MODE
     if request.mode == "mock":
         return create_mock_plan(request)
 
-    # REAL MODE: Explicitly disabled unless owner enables it.
+    # REAL AI MODE - OWNER CONTROLLED
     ai = get_openai_client()
 
     system_instructions = """
